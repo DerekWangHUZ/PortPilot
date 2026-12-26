@@ -1,0 +1,215 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup Label="Globals">
+    <NuGetPackageRoot Condition="'$(NuGetPackageRoot)' == ''">$(UserProfile)\.nuget\packages</NuGetPackageRoot>
+    <CppWinRTPkg>$(NuGetPackageRoot)\microsoft.windows.cppwinrt\2.0.250303.1</CppWinRTPkg>
+    <WinAppSdkPkg>$(NuGetPackageRoot)\microsoft.windowsappsdk\1.7.260224002</WinAppSdkPkg>
+    <WilPkg>$(NuGetPackageRoot)\microsoft.windows.implementationlibrary\1.0.250325.1</WilPkg>
+    <SdkBuildToolsPkg>$(NuGetPackageRoot)\microsoft.windows.sdk.buildtools\10.0.26100.9457</SdkBuildToolsPkg>
+    <WebView2Pkg>$(NuGetPackageRoot)\microsoft.web.webview2\1.0.3719.77</WebView2Pkg>
+
+    <CppWinRTOptimized>true</CppWinRTOptimized>
+    <CppWinRTRootNamespaceAutoMerge>true</CppWinRTRootNamespaceAutoMerge>
+    <MinimalCoreWin>true</MinimalCoreWin>
+    <ProjectGuid>{7B4E8A31-91E5-4B2C-A844-5F3E9C1D2201}</ProjectGuid>
+    <ProjectName>PortPilot.UI</ProjectName>
+    <RootNamespace>PortPilot</RootNamespace>
+    <TargetName>PortPilot</TargetName>
+    <DefaultLanguage>zh-CN</DefaultLanguage>
+    <MinimumVisualStudioVersion>16.0</MinimumVisualStudioVersion>
+    <AppContainerApplication>false</AppContainerApplication>
+    <AppxPackage>false</AppxPackage>
+    <WindowsTargetPlatformVersion>10.0.26100.0</WindowsTargetPlatformVersion>
+    <TargetPlatformVersion>10.0.26100.0</TargetPlatformVersion>
+    <WindowsTargetPlatformMinVersion>10.0.19041.0</WindowsTargetPlatformMinVersion>
+    <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
+    <UseWinUI>true</UseWinUI>
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <EnablePriGenTooling>false</EnablePriGenTooling>
+    <EnableCoreMrtTooling>false</EnableCoreMrtTooling>
+    <GenerateProjectPriFile>false</GenerateProjectPriFile>
+    <GenerateManifest>true</GenerateManifest>
+    <OutDir>$(ProjectDir)bin\$(Platform)\$(Configuration)\</OutDir>
+    <IntDir>$(ProjectDir)obj\$(Platform)\$(Configuration)\</IntDir>
+  </PropertyGroup>
+
+  <Import Project="$(SdkBuildToolsPkg)\build\Microsoft.Windows.SDK.BuildTools.props" Condition="Exists('$(SdkBuildToolsPkg)\build\Microsoft.Windows.SDK.BuildTools.props')" />
+  <Import Project="$(CppWinRTPkg)\build\native\Microsoft.Windows.CppWinRT.props" Condition="Exists('$(CppWinRTPkg)\build\native\Microsoft.Windows.CppWinRT.props')" />
+  <Import Project="$(WinAppSdkPkg)\build\native\Microsoft.WindowsAppSDK.props" Condition="Exists('$(WinAppSdkPkg)\build\native\Microsoft.WindowsAppSDK.props')" />
+
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <PlatformToolset>v145</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v145</PlatformToolset>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <ClCompile>
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <WarningLevel>Level3</WarningLevel>
+      <AdditionalIncludeDirectories>$(ProjectDir);$(IntDir);$(GeneratedFilesDir);$(ProjectDir)..\..\core\portpilot-core\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalOptions>/bigobj /utf-8 %(AdditionalOptions)</AdditionalOptions>
+      <PreprocessorDefinitions>_DEBUG;WIN32_LEAN_AND_MEAN;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <AdditionalDependencies>shell32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+    <Manifest>
+      <AdditionalManifestFiles>$(ProjectDir)app.manifest %(AdditionalManifestFiles)</AdditionalManifestFiles>
+    </Manifest>
+  </ItemDefinitionGroup>
+
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <ClCompile>
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <WarningLevel>Level3</WarningLevel>
+      <Optimization>MaxSpeed</Optimization>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <AdditionalIncludeDirectories>$(ProjectDir);$(IntDir);$(GeneratedFilesDir);$(ProjectDir)..\..\core\portpilot-core\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalOptions>/bigobj /utf-8 %(AdditionalOptions)</AdditionalOptions>
+      <PreprocessorDefinitions>NDEBUG;WIN32_LEAN_AND_MEAN;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <OptimizeReferences>true</OptimizeReferences>
+      <GenerateDebugInformation>false</GenerateDebugInformation>
+      <AdditionalDependencies>shell32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+    <Manifest>
+      <AdditionalManifestFiles>$(ProjectDir)app.manifest %(AdditionalManifestFiles)</AdditionalManifestFiles>
+    </Manifest>
+  </ItemDefinitionGroup>
+
+  <ItemGroup>
+    <ClInclude Include="pch.h" />
+    <ClInclude Include="CoreBridge.h" />
+    <ClInclude Include="App.xaml.h">
+      <DependentUpon>App.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="MainWindow.xaml.h">
+      <DependentUpon>MainWindow.xaml</DependentUpon>
+    </ClInclude>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ApplicationDefinition Include="App.xaml" />
+    <Page Include="MainWindow.xaml" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Midl Include="App.idl">
+      <SubType>Code</SubType>
+      <DependentUpon>App.xaml</DependentUpon>
+    </Midl>
+    <Midl Include="MainWindow.idl">
+      <SubType>Code</SubType>
+      <DependentUpon>MainWindow.xaml</DependentUpon>
+    </Midl>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ClCompile Include="pch.cpp">
+      <PrecompiledHeader>Create</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="CoreBridge.cpp" />
+    <ClCompile Include="App.xaml.cpp">
+      <DependentUpon>App.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="MainWindow.xaml.cpp">
+      <DependentUpon>MainWindow.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="$(GeneratedFilesDir)module.g.cpp" />
+    <ClCompile Include="$(IntDir)XamlTypeInfo.g.cpp" />
+    <ClCompile Include="$(IntDir)XamlTypeInfo.Impl.g.cpp" />
+    <ClCompile Include="$(IntDir)XamlLibMetadataProvider.g.cpp" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Manifest Include="app.manifest" />
+    <ResourceCompile Include="version.rc" />
+  </ItemGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <Import Project="$(SdkBuildToolsPkg)\build\Microsoft.Windows.SDK.BuildTools.targets" Condition="Exists('$(SdkBuildToolsPkg)\build\Microsoft.Windows.SDK.BuildTools.targets')" />
+  <Import Project="$(CppWinRTPkg)\build\native\Microsoft.Windows.CppWinRT.targets" Condition="Exists('$(CppWinRTPkg)\build\native\Microsoft.Windows.CppWinRT.targets')" />
+  <Import Project="$(WinAppSdkPkg)\build\native\Microsoft.WindowsAppSDK.targets" Condition="Exists('$(WinAppSdkPkg)\build\native\Microsoft.WindowsAppSDK.targets')" />
+  <Import Project="$(WebView2Pkg)\build\native\Microsoft.Web.WebView2.targets" Condition="Exists('$(WebView2Pkg)\build\native\Microsoft.Web.WebView2.targets')" />
+  <Import Project="$(WilPkg)\build\native\Microsoft.Windows.ImplementationLibrary.targets" Condition="Exists('$(WilPkg)\build\native\Microsoft.Windows.ImplementationLibrary.targets')" />
+
+  <PropertyGroup>
+    <BuildGenerateSourcesTargets>
+      $(BuildGenerateSourcesTargets);
+      MarkupCompilePass1;
+      MarkupCompilePass2;
+    </BuildGenerateSourcesTargets>
+  </PropertyGroup>
+
+  <Target Name="PortPilotPopulateXamlRefs" BeforeTargets="MarkupCompilePass1;MarkupCompilePass2">
+    <PropertyGroup>
+      <XamlLocalAssembly Condition="Exists('$(IntDir)Merged\PortPilot.winmd')">$(IntDir)Merged\PortPilot.winmd</XamlLocalAssembly>
+    </PropertyGroup>
+    <ItemGroup>
+      <ReferencePath Include="$(WinAppSdkPkg)\lib\uap10.0\*.winmd" />
+      <ReferencePath Include="$(WinAppSdkPkg)\lib\uap10.0.18362\*.winmd" />
+      <ReferencePath Include="$(WebView2Pkg)\lib\*.winmd" />
+      <WinMDReferenceToCompile Include="$(WinAppSdkPkg)\lib\uap10.0\*.winmd" />
+      <WinMDReferenceToCompile Include="$(WinAppSdkPkg)\lib\uap10.0.18362\*.winmd" />
+      <WinMDReferenceToCompile Include="$(WebView2Pkg)\lib\*.winmd" />
+      <WinMDReferenceToCompile Include="C:\Program Files (x86)\Windows Kits\10\UnionMetadata\10.0.26100.0\Windows.winmd" Condition="Exists('C:\Program Files (x86)\Windows Kits\10\UnionMetadata\10.0.26100.0\Windows.winmd')" />
+    </ItemGroup>
+  </Target>
+
+  <!-- Override SelfContained CreateWinRTRegistration to avoid MSBuild 18 CodeTaskFactory issue -->
+  <Target Name="CreateWinRTRegistration"
+      BeforeTargets="AssignTargetPaths;CoreCompile;Manifest"
+      DependsOnTargets="GetNewAppManifestValues;ExtractMicrosoftWindowsAppSDKMsixFiles"
+      Inputs="$(UserApplicationManifest);$(WindowsAppSDKAppxManifest)"
+      Outputs="$(ApplicationManifest)"
+      Condition="'$(MSBuildProjectExtension)' != '.wapproj'">
+    <MakeDir Directories="$(SelfContainedIntermediateOutputPath)Manifests\" />
+    <PropertyGroup>
+      <WindowsAppSDKAppManifest>$(SelfContainedIntermediateOutputPath)Manifests\WindowsAppSDK.manifest</WindowsAppSDKAppManifest>
+    </PropertyGroup>
+    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(ProjectDir)..\..\scripts\gen-winrt-manifest.ps1&quot; -InAppxManifest &quot;$(WindowsAppSDKAppxManifest)&quot; -OutAppManifest &quot;$(WindowsAppSDKAppManifest)&quot;" />
+    <ItemGroup>
+      <MtMergeInputs Include="$(WindowsAppSDKAppManifest)" />
+      <MtMergeInputs Condition="'$(UserApplicationManifest)'!=''" Include="$(UserApplicationManifest)" />
+    </ItemGroup>
+    <Exec Command="&quot;$(ManifestTool)&quot; -nologo -manifest @(MtMergeInputs->'&quot;%(Identity)&quot;', ' ') -out:&quot;$(ApplicationManifest)&quot;"
+          WorkingDirectory="$(MSBuildProjectDirectory)" />
+    <Touch Files="$(ApplicationManifest)" />
+  </Target>
+</Project>

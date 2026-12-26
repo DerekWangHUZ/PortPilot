@@ -1,0 +1,71 @@
+# =========================
+# Rust / Cargo
+# =========================
+/target/
+**/*.rs.bk
+*.pdb
+
+# =========================
+# Visual Studio / MSBuild / C++/WinRT
+# =========================
+.vs/
+*.user
+*.suo
+*.sln.docstates
+*.opensdf
+*.sdf
+*.VC.db
+*.VC.opendb
+*.ipch
+*.aps
+*.ncb
+*.opt
+*.plg
+*.bsc
+*.sbr
+*.ilk
+*.obj
+*.iobj
+*.ipdb
+*.tlog
+*.log
+*.tmp
+*.cache
+*.exp
+*.lib
+*.winmd
+
+ui/*/bin/
+ui/*/obj/
+ui/*/x64/
+ui/*/x86/
+ui/*/ARM64/
+ui/*/Debug/
+ui/*/Release/
+ui/*/Generated Files/
+ui/*/XamlMetaDataProvider.cpp
+ui/*/XamlMetaDataProvider.idl
+packages/
+
+# =========================
+# Packaging & Portable Runtime Data
+# =========================
+/dist/
+/data/
+*.zip
+*.7z
+*.msi
+*.msix
+
+# =========================
+# Editors & OS
+# =========================
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+.DS_Store

@@ -1,0 +1,16 @@
+[workspace]
+resolver = "2"
+members = [
+    "core/portpilot-core",
+    "core/portpilot-cli",
+]
+
+[workspace.package]
+version = "0.26.1226+0"
+edition = "2021"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

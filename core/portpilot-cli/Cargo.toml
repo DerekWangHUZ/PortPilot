@@ -1,0 +1,9 @@
+[package]
+name = "portpilot-cli"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+portpilot-core = { path = "../portpilot-core" }
+tokio = { version = "1", features = ["full"] }
+serde_json = "1"
