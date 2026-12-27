@@ -16,6 +16,121 @@ pub fn has_managed_block(script: &str) -> bool {
     script.contains(MANAGED_BEGIN) && script.contains(MANAGED_END)
 }
 
+/// Parses previously persisted PortPilot ports (and optional TUN compat options) from the
+/// managed block inside Clash Verge Rev's `profiles/Script.js`. Used when a fresh portable
+/// copy starts with an empty local `config.json` so it seamlessly adopts running ports.
+pub fn parse_ports_from_script_js(script: &str) -> (Vec<PortMapping>, Option<TunCompatOptions>) {
+    let Some(start) = script.find(MANAGED_BEGIN) else {
+        return (Vec::new(), None);
+    };
+    let Some(end_rel) = script[start..].find(MANAGED_END) else {
+        return (Vec::new(), None);
+    };
+    let block = &script[start..start + end_rel];
+
+    #[derive(serde::Deserialize)]
+    struct JsPortSpecOwned {
+        port: u16,
+        protocol: String,
+        listen: String,
+        #[serde(default)]
+        udp: bool,
+        #[serde(default)]
+        route_mode: String,
+        #[serde(default)]
+        selected_node: String,
+        #[serde(default)]
+        auth_username: Option<String>,
+        #[serde(default)]
+        auth_password: Option<String>,
+    }
+
+    let mut ports = Vec::new();
+    if let Some(json_slice) = extract_js_const_json(block, "const __ppPorts = ", ';') {
+        if let Ok(specs) = serde_json::from_str::<Vec<JsPortSpecOwned>>(json_slice) {
+            for s in specs {
+                let protocol = match s.protocol.as_str() {
+                    "http" => crate::models::PortProtocol::Http,
+                    "socks" => crate::models::PortProtocol::Socks,
+                    _ => crate::models::PortProtocol::Mixed,
+                };
+                let route_mode = if s.route_mode == "follow_rules" {
+                    PortRouteMode::FollowRules
+                } else {
+                    PortRouteMode::FixedNode
+                };
+                ports.push(PortMapping {
+                    id: uuid::Uuid::new_v4().to_string(),
+                    name: format!("端口 {}", s.port),
+                    port: s.port,
+                    protocol,
+                    listen: if s.listen.is_empty() {
+                        "127.0.0.1".to_string()
+                    } else {
+                        s.listen
+                    },
+                    enabled: true,
+                    route_mode,
+                    selected_node: s.selected_node,
+                    udp: s.udp,
+                    auth_username: s.auth_username,
+                    auth_password: s.auth_password,
+                    last_delay_ms: None,
+                    last_tested_at: None,
+                });
+            }
+        }
+    }
+
+    let tun_opts = extract_js_const_json(block, "const __ppTunOpts = ", ';')
+        .and_then(|s| serde_json::from_str::<TunCompatOptions>(s).ok());
+
+    ports.sort_by_key(|p| p.port);
+    (ports, tun_opts)
+}
+
+fn extract_js_const_json<'a>(block: &'a str, prefix: &str, terminator: char) -> Option<&'a str> {
+    let idx = block.find(prefix)?;
+    let rest = &block[idx + prefix.len()..];
+    // Find the matching closing delimiter (] or }) followed by `;`
+    let first = rest.chars().next()?;
+    let close = match first {
+        '[' => ']',
+        '{' => '}',
+        _ => return None,
+    };
+    let mut depth = 0i32;
+    let mut in_str = false;
+    let mut escape = false;
+    for (i, ch) in rest.char_indices() {
+        if in_str {
+            if escape {
+                escape = false;
+            } else if ch == '\\' {
+                escape = true;
+            } else if ch == '"' {
+                in_str = false;
+            }
+            continue;
+        }
+        match ch {
+            '"' => in_str = true,
+            c if c == first => depth += 1,
+            c if c == close => {
+                depth -= 1;
+                if depth == 0 {
+                    let after = &rest[i + ch.len_utf8()..];
+                    if after.trim_start().starts_with(terminator) {
+                        return Some(&rest[..=i]);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
 /// Removes any existing PortPilot managed block from `Script.js`, preserving user code verbatim.
 pub fn strip_managed_block(script: &str) -> String {
     if let Some(start) = script.find(MANAGED_BEGIN) {

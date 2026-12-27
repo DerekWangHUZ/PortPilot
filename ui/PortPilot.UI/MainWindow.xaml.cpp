@@ -443,23 +443,25 @@ namespace winrt::PortPilot::implementation
             card.BorderBrush(ThemeBrush(L"CardStrokeColorDefaultBrush"));
             card.Background(ThemeBrush(L"CardBackgroundFillColorDefaultBrush"));
 
-            Grid row;
-            ColumnDefinition c0, c1, c2, c3;
-            c0.Width(GridLengthHelper::Auto());
-            c1.Width(GridLengthHelper::FromValueAndType(1, GridUnitType::Star));
-            c2.Width(GridLengthHelper::Auto());
-            c3.Width(GridLengthHelper::Auto());
-            row.ColumnDefinitions().Append(c0);
-            row.ColumnDefinitions().Append(c1);
-            row.ColumnDefinitions().Append(c2);
-            row.ColumnDefinitions().Append(c3);
-            row.ColumnSpacing(12);
+            StackPanel cardRoot;
+            cardRoot.Spacing(10);
+
+            // Row 1: ToggleSwitch + Address & Status Badges + Action Buttons
+            Grid topRow;
+            ColumnDefinition tc0, tc1, tc2;
+            tc0.Width(GridLengthHelper::Auto());
+            tc1.Width(GridLengthHelper::FromValueAndType(1, GridUnitType::Star));
+            tc2.Width(GridLengthHelper::Auto());
+            topRow.ColumnDefinitions().Append(tc0);
+            topRow.ColumnDefinitions().Append(tc1);
+            topRow.ColumnDefinitions().Append(tc2);
+            topRow.ColumnSpacing(12);
 
             // Col 0: ToggleSwitch
             ToggleSwitch sw;
             sw.OnContent(box_value(L""));
             sw.OffContent(box_value(L""));
-            sw.MinWidth(46);
+            sw.MinWidth(44);
             sw.IsOn(enabled);
             sw.VerticalAlignment(VerticalAlignment::Center);
             sw.Toggled([this, id](IInspectable const& sender, RoutedEventArgs const&) {
@@ -478,26 +480,25 @@ namespace winrt::PortPilot::implementation
                     });
             });
             Grid::SetColumn(sw, 0);
-            row.Children().Append(sw);
+            topRow.Children().Append(sw);
 
-            // Col 1: Port info & status badge
-            StackPanel infoSp;
-            infoSp.Spacing(4);
-            infoSp.VerticalAlignment(VerticalAlignment::Center);
-
+            // Col 1: Port address + protocol/status/delay badges
             StackPanel topLine;
             topLine.Orientation(Orientation::Horizontal);
             topLine.Spacing(8);
+            topLine.VerticalAlignment(VerticalAlignment::Center);
 
             TextBlock portTb;
             portTb.Text(listen + L":" + std::to_wstring(port));
             portTb.FontSize(15);
             portTb.FontWeight(winrt::Microsoft::UI::Text::FontWeights::SemiBold());
+            portTb.VerticalAlignment(VerticalAlignment::Center);
             topLine.Children().Append(portTb);
 
             Border protoBadge;
             protoBadge.CornerRadius({ 4, 4, 4, 4 });
-            protoBadge.Padding({ 6, 1, 6, 1 });
+            protoBadge.Padding({ 6, 2, 6, 2 });
+            protoBadge.VerticalAlignment(VerticalAlignment::Center);
             protoBadge.Background(ThemeBrush(L"SubtleFillColorSecondaryBrush"));
             TextBlock protoTb;
             std::wstring protoUpper = protocol;
@@ -509,7 +510,8 @@ namespace winrt::PortPilot::implementation
 
             Border statusBadge;
             statusBadge.CornerRadius({ 4, 4, 4, 4 });
-            statusBadge.Padding({ 6, 1, 6, 1 });
+            statusBadge.Padding({ 6, 2, 6, 2 });
+            statusBadge.VerticalAlignment(VerticalAlignment::Center);
             if (hasConflict)
                 statusBadge.Background(ThemeBrush(L"SystemFillColorCriticalBackgroundBrush"));
             else if (enabled && ownedByMihomo)
@@ -526,7 +528,8 @@ namespace winrt::PortPilot::implementation
             {
                 Border delayBadge;
                 delayBadge.CornerRadius({ 4, 4, 4, 4 });
-                delayBadge.Padding({ 6, 1, 6, 1 });
+                delayBadge.Padding({ 6, 2, 6, 2 });
+                delayBadge.VerticalAlignment(VerticalAlignment::Center);
                 delayBadge.Background(delayMs < 200 ? ThemeBrush(L"SystemFillColorSuccessBackgroundBrush")
                     : (delayMs < 500 ? ThemeBrush(L"SystemFillColorCautionBackgroundBrush") : ThemeBrush(L"SystemFillColorCriticalBackgroundBrush")));
                 TextBlock delayTb;
@@ -536,20 +539,126 @@ namespace winrt::PortPilot::implementation
                 topLine.Children().Append(delayBadge);
             }
 
-            infoSp.Children().Append(topLine);
+            Grid::SetColumn(topLine, 1);
+            topRow.Children().Append(topLine);
 
-            TextBlock subTb;
-            subTb.Text(name + (routeMode == L"follow_rules" ? L"  · 跟随分流规则" : L"  · 固定节点"));
-            subTb.FontSize(12);
-            subTb.Opacity(0.75);
-            infoSp.Children().Append(subTb);
+            // Col 2: Action buttons
+            StackPanel actions;
+            actions.Orientation(Orientation::Horizontal);
+            actions.Spacing(6);
+            actions.VerticalAlignment(VerticalAlignment::Center);
 
-            Grid::SetColumn(infoSp, 1);
-            row.Children().Append(infoSp);
+            Button testBtn;
+            testBtn.Content(box_value(L"测速"));
+            testBtn.Padding({ 10, 5, 10, 5 });
+            testBtn.Click([this, id](IInspectable const&, RoutedEventArgs const&) {
+                JsonObject req;
+                req.Insert(L"id", JsonValue::CreateStringValue(id));
+                SetBusy(true);
+                m_core.InvokeAsync(this->DispatcherQueue(), "test_port_node", CoreBridge::WideToUtf8(std::wstring(req.Stringify())),
+                    [this](bool ok, IJsonValue data, std::wstring err) {
+                        SetBusy(false);
+                        if (ok && data && data.ValueType() == JsonValueType::Object)
+                        {
+                            auto o = data.GetObject();
+                            bool succ = JsonBool(o, L"success", false);
+                            std::wstring target = JsonStr(o, L"target");
+                            if (succ)
+                                ShowInfo(InfoBarSeverity::Success, L"节点测速完成", target + L" 延迟: " + std::to_wstring((int)JsonNum(o, L"delay_ms")) + L" ms");
+                            else
+                                ShowInfo(InfoBarSeverity::Warning, L"节点测速失败", target + L": " + JsonStr(o, L"error"));
+                        }
+                        else
+                        {
+                            ShowInfo(InfoBarSeverity::Error, L"测速出错", err);
+                        }
+                        LoadDashboardAndProxies();
+                    });
+            });
+            actions.Children().Append(testBtn);
 
-            // Col 2: Independent Node Selector ComboBox
+            Button e2eBtn;
+            e2eBtn.Content(box_value(L"端到端"));
+            e2eBtn.Padding({ 10, 5, 10, 5 });
+            e2eBtn.Click([this, id](IInspectable const&, RoutedEventArgs const&) {
+                JsonObject req;
+                req.Insert(L"id", JsonValue::CreateStringValue(id));
+                SetBusy(true);
+                m_core.InvokeAsync(this->DispatcherQueue(), "test_port_e2e", CoreBridge::WideToUtf8(std::wstring(req.Stringify())),
+                    [this](bool ok, IJsonValue data, std::wstring err) {
+                        SetBusy(false);
+                        if (ok && data && data.ValueType() == JsonValueType::Object)
+                        {
+                            auto o = data.GetObject();
+                            bool reach = JsonBool(o, L"reachable", false);
+                            int p = (int)JsonNum(o, L"port");
+                            if (reach)
+                                ShowInfo(InfoBarSeverity::Success, L"端口端到端连通", L"经由 127.0.0.1:" + std::to_wstring(p) + L" 访问成功 (" + std::to_wstring((int)JsonNum(o, L"delay_ms")) + L" ms, HTTP " + std::to_wstring((int)JsonNum(o, L"http_status")) + L")");
+                            else
+                                ShowInfo(InfoBarSeverity::Error, L"端口端到端不可达", L"127.0.0.1:" + std::to_wstring(p) + L" -> " + JsonStr(o, L"error"));
+                        }
+                        else
+                        {
+                            ShowInfo(InfoBarSeverity::Error, L"检测出错", err);
+                        }
+                        LoadDashboardAndProxies();
+                    });
+            });
+            actions.Children().Append(e2eBtn);
+
+            Button copyBtn;
+            copyBtn.Content(box_value(L"复制"));
+            copyBtn.Padding({ 10, 5, 10, 5 });
+            copyBtn.Click([this, protocol, listen, port](IInspectable const&, RoutedEventArgs const&) {
+                std::wstring host = (listen == L"0.0.0.0" || listen == L"::") ? L"127.0.0.1" : listen;
+                std::wstring scheme = (protocol == L"socks") ? L"socks5://" : L"http://";
+                std::wstring url = scheme + host + L":" + std::to_wstring(port);
+                CopyToClipboard(url);
+                ShowInfo(InfoBarSeverity::Informational, L"已复制代理地址", url);
+            });
+            actions.Children().Append(copyBtn);
+
+            Button editBtn;
+            editBtn.Content(box_value(L"编辑"));
+            editBtn.Padding({ 10, 5, 10, 5 });
+            editBtn.Click([this, mapping](IInspectable const&, RoutedEventArgs const&) {
+                OpenPortEditorDialog(mapping);
+            });
+            actions.Children().Append(editBtn);
+
+            Button delBtn;
+            delBtn.Content(box_value(L"删除"));
+            delBtn.Padding({ 10, 5, 10, 5 });
+            delBtn.Click([this, id, port](IInspectable const&, RoutedEventArgs const&) {
+                JsonObject req;
+                req.Insert(L"id", JsonValue::CreateStringValue(id));
+                SetBusy(true);
+                m_core.InvokeAsync(this->DispatcherQueue(), "delete_port", CoreBridge::WideToUtf8(std::wstring(req.Stringify())),
+                    [this, port](bool ok, IJsonValue, std::wstring err) {
+                        SetBusy(false);
+                        if (ok) ShowInfo(InfoBarSeverity::Success, L"已删除端口", L"端口 " + std::to_wstring(port) + L" 已删除并同步。");
+                        else ShowInfo(InfoBarSeverity::Error, L"删除失败", err);
+                        LoadDashboardAndProxies();
+                    });
+            });
+            actions.Children().Append(delBtn);
+
+            Grid::SetColumn(actions, 2);
+            topRow.Children().Append(actions);
+            cardRoot.Children().Append(topRow);
+
+            // Row 2: Wide Node Selector + Remark / Route Mode
+            Grid bottomRow;
+            ColumnDefinition bc0, bc1;
+            bc0.Width(GridLengthHelper::Auto());
+            bc1.Width(GridLengthHelper::FromValueAndType(1, GridUnitType::Star));
+            bottomRow.ColumnDefinitions().Append(bc0);
+            bottomRow.ColumnDefinitions().Append(bc1);
+            bottomRow.ColumnSpacing(12);
+            bottomRow.Margin({ 56, 0, 0, 0 });
+
             ComboBox nodeCombo;
-            nodeCombo.Width(240);
+            nodeCombo.Width(320);
             nodeCombo.VerticalAlignment(VerticalAlignment::Center);
 
             ComboBoxItem ruleOpt;
@@ -622,109 +731,20 @@ namespace winrt::PortPilot::implementation
                     }
                 }
             });
-            Grid::SetColumn(nodeCombo, 2);
-            row.Children().Append(nodeCombo);
+            Grid::SetColumn(nodeCombo, 0);
+            bottomRow.Children().Append(nodeCombo);
 
-            // Col 3: Action buttons
-            StackPanel actions;
-            actions.Orientation(Orientation::Horizontal);
-            actions.Spacing(6);
-            actions.VerticalAlignment(VerticalAlignment::Center);
+            TextBlock subTb;
+            subTb.Text(name + (routeMode == L"follow_rules" ? L"  ·  跟随分流规则" : L"  ·  固定节点"));
+            subTb.FontSize(12);
+            subTb.Foreground(ThemeBrush(L"TextFillColorSecondaryBrush"));
+            subTb.VerticalAlignment(VerticalAlignment::Center);
+            subTb.TextWrapping(TextWrapping::Wrap);
+            Grid::SetColumn(subTb, 1);
+            bottomRow.Children().Append(subTb);
 
-            Button testBtn;
-            testBtn.Content(box_value(L"测速"));
-            testBtn.Click([this, id](IInspectable const&, RoutedEventArgs const&) {
-                JsonObject req;
-                req.Insert(L"id", JsonValue::CreateStringValue(id));
-                SetBusy(true);
-                m_core.InvokeAsync(this->DispatcherQueue(), "test_port_node", CoreBridge::WideToUtf8(std::wstring(req.Stringify())),
-                    [this](bool ok, IJsonValue data, std::wstring err) {
-                        SetBusy(false);
-                        if (ok && data && data.ValueType() == JsonValueType::Object)
-                        {
-                            auto o = data.GetObject();
-                            bool succ = JsonBool(o, L"success", false);
-                            std::wstring target = JsonStr(o, L"target");
-                            if (succ)
-                                ShowInfo(InfoBarSeverity::Success, L"节点测速完成", target + L" 延迟: " + std::to_wstring((int)JsonNum(o, L"delay_ms")) + L" ms");
-                            else
-                                ShowInfo(InfoBarSeverity::Warning, L"节点测速失败", target + L": " + JsonStr(o, L"error"));
-                        }
-                        else
-                        {
-                            ShowInfo(InfoBarSeverity::Error, L"测速出错", err);
-                        }
-                        LoadDashboardAndProxies();
-                    });
-            });
-            actions.Children().Append(testBtn);
-
-            Button e2eBtn;
-            e2eBtn.Content(box_value(L"端到端"));
-            e2eBtn.Click([this, id](IInspectable const&, RoutedEventArgs const&) {
-                JsonObject req;
-                req.Insert(L"id", JsonValue::CreateStringValue(id));
-                SetBusy(true);
-                m_core.InvokeAsync(this->DispatcherQueue(), "test_port_e2e", CoreBridge::WideToUtf8(std::wstring(req.Stringify())),
-                    [this](bool ok, IJsonValue data, std::wstring err) {
-                        SetBusy(false);
-                        if (ok && data && data.ValueType() == JsonValueType::Object)
-                        {
-                            auto o = data.GetObject();
-                            bool reach = JsonBool(o, L"reachable", false);
-                            int p = (int)JsonNum(o, L"port");
-                            if (reach)
-                                ShowInfo(InfoBarSeverity::Success, L"端口端到端连通", L"经由 127.0.0.1:" + std::to_wstring(p) + L" 访问成功 (" + std::to_wstring((int)JsonNum(o, L"delay_ms")) + L" ms, HTTP " + std::to_wstring((int)JsonNum(o, L"http_status")) + L")");
-                            else
-                                ShowInfo(InfoBarSeverity::Error, L"端口端到端不可达", L"127.0.0.1:" + std::to_wstring(p) + L" -> " + JsonStr(o, L"error"));
-                        }
-                        else
-                        {
-                            ShowInfo(InfoBarSeverity::Error, L"检测出错", err);
-                        }
-                        LoadDashboardAndProxies();
-                    });
-            });
-            actions.Children().Append(e2eBtn);
-
-            Button copyBtn;
-            copyBtn.Content(box_value(L"复制"));
-            copyBtn.Click([this, protocol, listen, port](IInspectable const&, RoutedEventArgs const&) {
-                std::wstring host = (listen == L"0.0.0.0" || listen == L"::") ? L"127.0.0.1" : listen;
-                std::wstring scheme = (protocol == L"socks") ? L"socks5://" : L"http://";
-                std::wstring url = scheme + host + L":" + std::to_wstring(port);
-                CopyToClipboard(url);
-                ShowInfo(InfoBarSeverity::Informational, L"已复制代理地址", url);
-            });
-            actions.Children().Append(copyBtn);
-
-            Button editBtn;
-            editBtn.Content(box_value(L"编辑"));
-            editBtn.Click([this, mapping](IInspectable const&, RoutedEventArgs const&) {
-                OpenPortEditorDialog(mapping);
-            });
-            actions.Children().Append(editBtn);
-
-            Button delBtn;
-            delBtn.Content(box_value(L"删除"));
-            delBtn.Click([this, id, port](IInspectable const&, RoutedEventArgs const&) {
-                JsonObject req;
-                req.Insert(L"id", JsonValue::CreateStringValue(id));
-                SetBusy(true);
-                m_core.InvokeAsync(this->DispatcherQueue(), "delete_port", CoreBridge::WideToUtf8(std::wstring(req.Stringify())),
-                    [this, port](bool ok, IJsonValue, std::wstring err) {
-                        SetBusy(false);
-                        if (ok) ShowInfo(InfoBarSeverity::Success, L"已删除端口", L"端口 " + std::to_wstring(port) + L" 已删除并同步。");
-                        else ShowInfo(InfoBarSeverity::Error, L"删除失败", err);
-                        LoadDashboardAndProxies();
-                    });
-            });
-            actions.Children().Append(delBtn);
-
-            Grid::SetColumn(actions, 3);
-            row.Children().Append(actions);
-
-            card.Child(row);
+            cardRoot.Children().Append(bottomRow);
+            card.Child(cardRoot);
             panel.Children().Append(card);
         }
         m_suppressPortEvents = false;

@@ -3,8 +3,8 @@ use crate::clash_verge::{
     ClashVergePaths,
 };
 use crate::config_patcher::{
-    has_managed_block, patch_runtime_yaml, patch_script_js, strip_managed_block,
-    validate_with_mihomo,
+    has_managed_block, parse_ports_from_script_js, patch_runtime_yaml, patch_script_js,
+    strip_managed_block, validate_with_mihomo,
 };
 use crate::error::{PortPilotError, Result};
 use crate::mihomo_client::MihomoClient;
@@ -117,8 +117,12 @@ impl PortPilotEngine {
                     last_error: None,
                 };
 
-                *self.client.write().await = Some(client);
+                *self.client.write().await = Some(client.clone());
                 *self.core_status.write().await = status.clone();
+
+                // If local portable config has no ports yet, automatically adopt any active
+                // PortPilot-managed ports persisted in Clash Verge Rev's profiles/Script.js.
+                self.adopt_existing_ports_if_empty(cv, Some(&client)).await;
 
                 tracing::info!(
                     version = %version,
@@ -148,6 +152,8 @@ impl PortPilotEngine {
                 };
                 *self.client.write().await = None;
                 *self.core_status.write().await = status;
+                // Even if core isn't reachable yet, adopt managed ports from Script.js if local config is empty.
+                self.adopt_existing_ports_if_empty(cv, None).await;
                 tracing::warn!(error = %e, "Failed to connect to Mihomo core");
                 Err(e)
             }
@@ -252,20 +258,20 @@ impl PortPilotEngine {
                 format!("端口冲突 ({})", conflict_process.as_deref().unwrap_or("其他进程"))
             } else if !m.enabled {
                 if owned_by_mihomo {
-                    "已关闭 (待同步)".to_string()
+                    "待同步".to_string()
                 } else {
                     "已停用".to_string()
                 }
             } else if node_missing {
-                "节点已失效".to_string()
+                "节点失效".to_string()
             } else if owned_by_mihomo {
                 if drift_detected && status.connected {
-                    "监听中 (节点已偏移)".to_string()
+                    "节点偏移".to_string()
                 } else {
                     "监听中".to_string()
                 }
             } else {
-                "未监听 (待同步)".to_string()
+                "未监听".to_string()
             };
 
             ports_with_status.push(PortWithStatus {
@@ -683,13 +689,12 @@ impl PortPilotEngine {
             "skipped (verge-mihomo.exe not found)".to_string()
         };
 
-        // 4. Write Script.js & clash-verge.yaml and hot-reload Mihomo
+        // 4. Write Script.js & clash-verge.yaml and hot-reload Mihomo via inline YAML payload
+        // (avoids Clash Verge Rev Service Mode SAFE_PATHS restriction on file paths).
         let apply_res: Result<()> = async {
             atomic_write(&cv.script_js, patched_script.as_bytes())?;
             atomic_write(&cv.runtime_yaml, patched_yaml.as_bytes())?;
-            client
-                .reload_config_path(&cv.runtime_yaml.to_string_lossy())
-                .await?;
+            client.reload_config_payload(&patched_yaml).await?;
             Ok(())
         }
         .await;
@@ -698,9 +703,7 @@ impl PortPilotEngine {
             tracing::error!(error = %err, backup_id = %backup.id, "Apply failed; rolling back");
             let _ = atomic_write(&cv.script_js, orig_script.as_bytes());
             let _ = atomic_write(&cv.runtime_yaml, orig_runtime_yaml.as_bytes());
-            let _ = client
-                .reload_config_path(&cv.runtime_yaml.to_string_lossy())
-                .await;
+            let _ = client.reload_config_payload(&orig_runtime_yaml).await;
             self.record_history(
                 "apply_all",
                 "mihomo",
@@ -1024,11 +1027,9 @@ impl PortPilotEngine {
             atomic_write(&cv.script_js, &bytes)?;
         }
         if yaml_bak.exists() {
-            let bytes = fs::read(&yaml_bak)?;
-            atomic_write(&cv.runtime_yaml, &bytes)?;
-            client
-                .reload_config_path(&cv.runtime_yaml.to_string_lossy())
-                .await?;
+            let yaml_str = fs::read_to_string(&yaml_bak)?;
+            atomic_write(&cv.runtime_yaml, yaml_str.as_bytes())?;
+            client.reload_config_payload(&yaml_str).await?;
         }
         if cfg_bak.exists() {
             let raw = fs::read_to_string(&cfg_bak)?;
@@ -1101,9 +1102,7 @@ impl PortPilotEngine {
             let cleaned_yaml =
                 patch_runtime_yaml(&orig, &[], &TunCompatOptions::default(), true)?;
             atomic_write(&cv.runtime_yaml, cleaned_yaml.as_bytes())?;
-            client
-                .reload_config_path(&cv.runtime_yaml.to_string_lossy())
-                .await?;
+            client.reload_config_payload(&cleaned_yaml).await?;
         }
 
         {
@@ -1199,5 +1198,66 @@ impl PortPilotEngine {
             details,
         };
         let _ = self.storage.append_history(&entry);
+    }
+
+    async fn adopt_existing_ports_if_empty(
+        &self,
+        cv: &ClashVergePaths,
+        client: Option<&MihomoClient>,
+    ) {
+        if !self.config.read().await.ports.is_empty() {
+            return;
+        }
+        let Ok(script) = fs::read_to_string(&cv.script_js) else {
+            return;
+        };
+        let (mut adopted, tun_opts) = parse_ports_from_script_js(&script);
+        if adopted.is_empty() {
+            return;
+        }
+
+        // Prefer live selected node from Mihomo if connected
+        if let Some(c) = client {
+            if let Ok(proxies) = c.list_proxies().await {
+                let live_map: HashMap<String, Option<String>> = proxies
+                    .into_iter()
+                    .filter(|p| p.name.starts_with("PortPilot-"))
+                    .map(|p| (p.name, p.now))
+                    .collect();
+                for p in &mut adopted {
+                    if p.route_mode == PortRouteMode::FixedNode {
+                        if let Some(Some(live_now)) = live_map.get(&p.group_name()) {
+                            if !live_now.is_empty() {
+                                p.selected_node = live_now.clone();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        let count = adopted.len();
+        let port_list: Vec<String> = adopted.iter().map(|p| p.port.to_string()).collect();
+        {
+            let mut cfg = self.config.write().await;
+            if !cfg.ports.is_empty() {
+                return;
+            }
+            cfg.ports = adopted;
+            if let Some(opts) = tun_opts {
+                cfg.settings.tun_compat = opts;
+            }
+            let _ = self.storage.save_config(&cfg);
+        }
+
+        tracing::info!(count, ports = ?port_list, "Adopted existing PortPilot ports from Clash Verge Script.js");
+        self.record_history(
+            "adopt_existing_ports",
+            "Script.js",
+            true,
+            0,
+            &format!("已从 Clash Verge Rev 托管脚本自动接管 {} 个运行中端口 ({})", count, port_list.join(", ")),
+            None,
+        );
     }
 }

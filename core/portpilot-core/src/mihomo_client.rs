@@ -313,6 +313,23 @@ impl MihomoClient {
         Ok(())
     }
 
+    /// Reloads Mihomo config using inline YAML `payload`, which bypasses Service Mode `SAFE_PATHS`
+    /// path restrictions while still preserving full config validation & hot-reload semantics.
+    pub async fn reload_config_payload(&self, yaml_content: &str) -> Result<()> {
+        let body = serde_json::json!({ "path": "", "payload": yaml_content }).to_string();
+        let (status, bytes) = self
+            .request_raw(Method::PUT, "/configs?force=true", Some(body))
+            .await?;
+        if !status.is_success() {
+            let err_body = String::from_utf8_lossy(&bytes);
+            return Err(PortPilotError::Mihomo(format!(
+                "重载配置失败 ({}): {}",
+                status, err_body
+            )));
+        }
+        Ok(())
+    }
+
     pub async fn get_proxies_raw(&self) -> Result<Value> {
         let (status, bytes) = self.request_raw(Method::GET, "/proxies", None).await?;
         if !status.is_success() {

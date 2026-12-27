@@ -1,4 +1,4 @@
-pub const APP_VERSION: &str = "0.26.1226.0";
+pub const APP_VERSION: &str = "0.26.1227.0";
 
 pub mod clash_verge;
 pub mod config_patcher;
@@ -63,6 +63,15 @@ mod tests {
         let stripped = strip_managed_block(&patched2);
         assert!(!has_managed_block(&stripped));
         assert_eq!(stripped.trim(), user_script.trim());
+
+        // Round-trip parsing recovers exact ports & TUN options from patched Script.js
+        let (parsed_ports, parsed_tun) = crate::config_patcher::parse_ports_from_script_js(&patched1);
+        assert_eq!(parsed_ports.len(), 1);
+        assert_eq!(parsed_ports[0].port, 10001);
+        assert_eq!(parsed_ports[0].selected_node, "JP-01");
+        assert_eq!(parsed_ports[0].protocol, PortProtocol::Mixed);
+        assert!(parsed_ports[0].enabled);
+        assert!(parsed_tun.is_some());
     }
 
     #[test]

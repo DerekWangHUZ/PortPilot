@@ -15,7 +15,7 @@
         <TitleBar x:Name="AppTitleBar"
                   Grid.Row="0"
                   Title="PortPilot"
-                  Subtitle="0.26.1226.0"
+                  Subtitle="0.26.1227.0"
                   IsBackButtonVisible="False"
                   IsPaneToggleButtonVisible="True"
                   PaneToggleRequested="OnTitleBarPaneToggleRequested">

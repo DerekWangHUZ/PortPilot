@@ -5,7 +5,7 @@
   <p>将 Clash / Mihomo 节点映射为多个独立的本地代理端口 · 原生 WinUI 3 + Rust 核心 · 不常驻、不托盘、不服务化 · 便携解压即用</p>
 
   <p>
-    <img src="https://img.shields.io/badge/Version-0.26.1226.0-0078D4?style=flat-square" alt="Version" />
+    <img src="https://img.shields.io/badge/Version-0.26.1227.0-0078D4?style=flat-square" alt="Version" />
     <img src="https://img.shields.io/badge/Platform-Windows%2010%2F11%20x64-0078D4?style=flat-square&logo=windows11&logoColor=white" alt="Platform" />
     <img src="https://img.shields.io/badge/Core-Rust%20%2B%20Tokio-DEA584?style=flat-square&logo=rust&logoColor=white" alt="Rust" />
     <img src="https://img.shields.io/badge/UI-WinUI%203%20(Windows%20App%20SDK%201.7)-512BD4?style=flat-square" alt="WinUI 3" />
@@ -34,7 +34,7 @@
 **PortPilot** 专为 **Clash Verge Rev（Mihomo 内核）** 设计，提供了一套安全、直观、零负担的本地多端口管理工作流：
 
 - **关窗即退，绝不常驻**：不驻留后台进程、不占系统托盘、不注册 Windows 服务、不写注册表；关闭 `PortPilot.exe` 窗口后进程立即完全退出，已开放的本地代理端口继续由 Clash Verge Rev 的 `verge-mihomo` 内核稳定监听。
-- **双层持久化，不怕刷新订阅与开关 TUN**：托管注入 Clash Verge Rev 全局扩展脚本 `profiles/Script.js`（严格定界、100% 保留用户原有脚本），同时对运行期 `clash-verge.yaml` 做 `verge-mihomo -t` 离线预检与热生效，支持失败自动回滚。
+- **双层持久化，不怕刷新订阅与开关 TUN**：托管注入 Clash Verge Rev 全局扩展脚本 `profiles/Script.js`（严格定界、100% 保留用户原有脚本），同时对运行期 `clash-verge.yaml` 做 `verge-mihomo -t` 离线预检，并通过 Mihomo 内联 `payload` 接口热重载（兼容 Clash Verge Rev v2.6 Service 模式 `SAFE_PATHS` 限制），支持失败自动回滚。
 - **零中断热切换节点**：每个固定节点端口绑定独立 `PortPilot-{port}` 选择策略组，切换出站节点直接走 Mihomo API `PUT /proxies/{group}` 毫秒级生效，**不重载内核、不打断其他端口的连接**。
 - **原生 Windows 11 体验**：Windows App SDK 1.7 官方 `TitleBar` + `Mica` 材质 + `NavigationView` Fluent 2 界面，明暗主题自动跟随系统，非打包自包含便携 ZIP 解压即用，**无需安装器、无需 .NET 运行时**。
 
@@ -97,7 +97,7 @@ flowchart TB
 ## 快速开始（便携版）
 
 1. 确保本机已运行 **Clash Verge Rev**（支持 Service 服务模式、Sidecar 边车模式或自定义 TCP External Controller）。
-2. 下载或构建 `PortPilot-v0.26.1226.0-win-x64-portable.zip`，解压至任意可写目录（压缩包根目录直接包含程序文件，无额外嵌套目录）。
+2. 下载或构建 `PortPilot-v0.26.1227.0-win-x64-portable.zip`，解压至任意可写目录（压缩包根目录直接包含程序文件，无额外嵌套目录）。
 3. 双击运行 **`PortPilot.exe`**，程序将在数毫秒内自动发现并连接运行中的 `verge-mihomo` 管道。
 4. 在「端口映射」页点击 **新建端口** 或 **批量创建**，开启端口并选择出站节点即可在浏览器、终端或工具中使用 `http://127.0.0.1:<port>` / `socks5h://127.0.0.1:<port>`。
 5. 配置完成后可直接关闭窗口，`PortPilot.exe` 立即退出，所有已开启端口继续由 Clash 内核保持监听。
@@ -144,8 +144,8 @@ cargo test --workspace
 # 仅编译 Release（Rust 核心 + WinUI 3 原生壳 + 自包含运行时与 PRI 合并）
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-all.ps1 -Configuration Release
 
-# 编译并生成扁平根目录便携压缩包 dist\PortPilot-v0.26.1226.0-win-x64-portable.zip
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\package-portable.ps1 -Version 0.26.1226.0
+# 编译并生成扁平根目录便携压缩包 dist\PortPilot-v0.26.1227.0-win-x64-portable.zip
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\package-portable.ps1 -Version 0.26.1227.0
 ```
 
 ### 诊断 CLI（开发调试用）
@@ -164,6 +164,7 @@ cargo run -p portpilot-cli -- rules    # 统计当前生效分流规则数量
 ```text
 PortPilot/
 ├── Cargo.toml                         # Rust Workspace 配置
+├── CHANGELOG.md                       # 版本变更日志
 ├── LICENSE                            # MITNC-1.0 许可证
 ├── README.md                          # 项目文档
 ├── core/
@@ -185,7 +186,7 @@ PortPilot/
 │       ├── MainWindow.xaml(.h/.cpp)   # 官方 TitleBar + NavigationView 7 大页面
 │       ├── CoreBridge.h(.cpp)         # Rust DLL 加载与 DispatcherQueue 异步封装
 │       ├── app.manifest               # DPI 感知与清单
-│       └── version.rc                 # 四段版本号 (0.26.1226.0) 与应用图标资源
+│       └── version.rc                 # 四段版本号 (0.26.1227.0) 与应用图标资源
 ├── scripts/
 │   ├── build-all.ps1                  # Rust + MSBuild + 自包含运行时组装脚本
 │   ├── package-portable.ps1           # 扁平根目录便携 ZIP 打包脚本
@@ -194,3 +195,17 @@ PortPilot/
 └── docs/
     └── screenshots/                   # 界面预览截图
 ```
+
+---
+
+## 更新日志
+
+完整的版本变更记录请参阅 [CHANGELOG.md](./CHANGELOG.md)。
+
+---
+
+## 许可证
+
+本项目采用 **MIT + NO CLAUDE License (MITNC-1.0)**（`SPDX-License-Identifier: LicenseRef-MITNC-1.0`），详情请参阅 [LICENSE](./LICENSE)。
+
+> **说明**：除 [LICENSE](./LICENSE) 第 2 条所列排除主体（Anthropic, PBC 及其关联方与相关自动化系统）外，任何个人与组织均可免费、自由地使用、复制、修改、合并、发布与分发本项目。
